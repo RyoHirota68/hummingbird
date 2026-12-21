@@ -7,6 +7,17 @@ permissions:
   contents: read
 jobs:
   mutation:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: all-tests
+            max: "40"
+            skip: ""
+          - name: without-FileMiddlewareTests
+            max: "120"
+            skip: FileMiddlewareTests
+    name: run (${{ matrix.name }})
     runs-on: ubuntu-latest
     container: swift:6.3
     timeout-minutes: 120
@@ -14,36 +25,32 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Install the release binary
+      - name: Tests without mutants, three times
         shell: bash
         run: |
-          apt-get update -qq && apt-get install -y -qq curl >/dev/null
-          curl -fsSL -o /tmp/x.tar.gz https://github.com/RyoHirota68/xcmutate/releases/download/v0.21.0/xcmutate-0.21.0-linux-x86_64-swift6.3.tar.gz
-          mkdir -p /opt/xcmutate && tar xzf /tmp/x.tar.gz -C /opt/xcmutate
-          B=$(dirname "$(find /opt/xcmutate -name xcmutate -type f | head -1)")
-          echo "$B" >> "$GITHUB_PATH"
-          "$B/xcmutate" --version; swift --version
-      - name: xcmutate init
-        continue-on-error: true
-        shell: bash
-        run: |
-          git config --global --add safe.directory '*'
-          mkdir -p "$RUNNER_TEMP/extra"
-          SECONDS=0
-          xcmutate init --package . --yes 2>&1 | tee "$RUNNER_TEMP/extra/init.log"
-          echo "init took ${SECONDS}s exit ${PIPESTATUS[0]}" | tee -a "$RUNNER_TEMP/extra/init.log"
-          cp xcmutate.yml "$RUNNER_TEMP/extra/" 2>/dev/null && cat xcmutate.yml || true
+          for i in 1 2 3; do swift test --parallel --filter FileMiddlewareTests 2>&1 | grep -E "Test run with|failed" | tail -3; ls -la public 2>/dev/null | head -5; done
       - name: xcmutate run (the action)
         id: run
         uses: RyoHirota68/xcmutate@v0.21.0
         with:
           package: .
           since: none
-          max-mutants: 200
-          time-limit: 75m
-          artifact-name: xcmutate-reports
+          max-mutants: ${{ matrix.max }}
+          time-limit: 90m
+          args: ${{ matrix.skip != '' && format('--skip-testing
+            {0}', matrix.skip) || '' }}
+          artifact-name: xcmutate-reports-${{ matrix.name }}
+      - name: What the tests left in the work copy, and the logs
+        if: always()
+        shell: bash
+        run: |
+          W="$RUNNER_TEMP/xcmutate-work"
+          mkdir -p "$RUNNER_TEMP/extra"
+          ls "$W" > "$RUNNER_TEMP/extra/workdir.txt" 2>&1 || true
+          (cd "$W/src" 2>/dev/null && git status --porcelain --ignored | head -50; find public -maxdepth 3 2>/dev/null | head -50) > "$RUNNER_TEMP/extra/leftovers.txt" 2>&1 || true
+          cp -R "$W/logs" "$RUNNER_TEMP/extra/" 2>/dev/null || true
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: init
+          name: extra-${{ matrix.name }}
           path: ${{ runner.temp }}/extra
