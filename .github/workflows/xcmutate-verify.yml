@@ -1,0 +1,33 @@
+name: xcmutate verify verdicts by hand
+on:
+  push:
+    branches: [xcmutate-dogfood]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: swift:6.3
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install the release binary
+        shell: bash
+        run: |
+          apt-get update -qq && apt-get install -y -qq curl >/dev/null
+          curl -fsSL -o /tmp/x.tar.gz https://github.com/RyoHirota68/xcmutate/releases/download/v0.21.0/xcmutate-0.21.0-linux-x86_64-swift6.3.tar.gz
+          mkdir -p /opt/xcmutate && tar xzf /tmp/x.tar.gz -C /opt/xcmutate
+          dirname "$(find /opt/xcmutate -name xcmutate -type f | head -1)" >> "$GITHUB_PATH"
+      - name: Each mutant written into the source, then the tests
+        shell: bash
+        run: |
+          t() { rm -rf public; timeout 900 swift test --parallel --skip FileMiddlewareTests > /tmp/last.log 2>&1; }
+          t && echo "without mutants: pass" || { echo "without mutants: FAIL"; grep -E "error:|failed" /tmp/last.log | head; }
+          while IFS=$'\t' read -r verdict key; do
+            file="${key%%::*}"
+            xcmutate apply "$key" > /tmp/apply.log 2>&1 || { echo "$verdict | apply failed | $key"; cat /tmp/apply.log; continue; }
+            if t; then got=pass; else st=$?; got="fail($st)"; grep -m3 -E "error:|✘ Test [a-z]|signal" /tmp/last.log | cut -c1-200; fi
+            echo "RESULT $verdict -> $got | $key"
+            git checkout -q -- "$file"
+          done < .github/xcmutate-verify.tsv

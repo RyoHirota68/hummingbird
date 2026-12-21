@@ -1,0 +1,7 @@
+Survived	Sources/Hummingbird/Error/HTTPError.swift::HTTPError.response(from:context:)::side-effect-removal::96bf65478df8376e
+Survived	Sources/Hummingbird/Router/Router.swift::Router.buildResponder()::side-effect-removal::6e2a7642f932c9ac
+Survived	Sources/Hummingbird/Middleware/CORSMiddleware.swift::CORSMiddleware.AllowOriginExtended.value(for:)::condition-constant::36faf8f597a86961
+Survived	Sources/Hummingbird/Server/Request.swift::extension Request.ifNoneMatch(headers:eTag:context:process:)::boundary::8e7240fa12deee3f
+Killed	Sources/HummingbirdCore/Utils/String+percentEncode.swift::extension StringProtocol.asciiToHex(_:)::return-value::e06b99e7aac38f9c
+Killed	Sources/Hummingbird/Environment.swift::Environment.parseDotEnv(_:)::operand-removal::e45e08d172e1b410
+Killed	Sources/HummingbirdCore/Utils/HBParser.swift::extension Parser.read(untilString:throwOnOverflow:skipToEnd:)::boolean-literal::a276226174635663
