@@ -1,10 +1,10 @@
 name: xcmutate init on Linux
 on:
-  workflow_dispatch:
-    inputs:
-      ref:
-        description: The ref of xcmutate to build
-        default: init-on-linux
+  push:
+    branches: [xcmutate-dogfood]
+    paths: [.github/workflows/xcmutate-init.yml]
+env:
+  XCMUTATE_REF: init-on-linux
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Build xcmutate from source
         run: |
-          git clone -q --depth 1 -b "${{ inputs.ref }}" https://github.com/RyoHirota68/xcmutate.git "$RUNNER_TEMP/xcmutate"
+          git clone -q --depth 1 -b "$XCMUTATE_REF" https://github.com/RyoHirota68/xcmutate.git "$RUNNER_TEMP/xcmutate"
           cd "$RUNNER_TEMP/xcmutate" && swift build -c release --product xcmutate 2>&1 | tail -3
           echo "XCMUTATE=$RUNNER_TEMP/xcmutate/.build/release/xcmutate" >> "$GITHUB_ENV"
       - name: init with --runner xcodebuild (refused on Linux)
