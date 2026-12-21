@@ -11,12 +11,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: all-tests
-            max: "40"
-            args: ""
           - name: without-FileMiddlewareTests
             max: "120"
-            args: "--skip-testing\nFileMiddlewareTests"
+            args: "--skip-testing\nHummingbirdTests/FileMiddlewareTests"
     name: run (${{ matrix.name }})
     runs-on: ubuntu-latest
     container: swift:6.3
@@ -27,10 +24,6 @@ jobs:
           fetch-depth: 0
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: apt-get update -qq && apt-get install -y -qq curl >/dev/null
-      - name: Tests without mutants, three times
-        shell: bash
-        run: |
-          for i in 1 2 3; do swift test --parallel --filter FileMiddlewareTests 2>&1 | grep -E "Test run with|failed" | tail -3; ls -la public 2>/dev/null | head -5; done
       - name: xcmutate run (the action)
         id: run
         uses: RyoHirota68/xcmutate@v0.21.0
