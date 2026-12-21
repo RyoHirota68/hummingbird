@@ -1,0 +1,35 @@
+name: xcmutate init on Linux
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The ref of xcmutate to build
+        default: init-on-linux
+permissions:
+  contents: read
+jobs:
+  init:
+    runs-on: ubuntu-latest
+    container: swift:6.3
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Build xcmutate from source
+        run: |
+          git clone -q --depth 1 -b "${{ inputs.ref }}" https://github.com/RyoHirota68/xcmutate.git "$RUNNER_TEMP/xcmutate"
+          cd "$RUNNER_TEMP/xcmutate" && swift build -c release --product xcmutate 2>&1 | tail -3
+          echo "XCMUTATE=$RUNNER_TEMP/xcmutate/.build/release/xcmutate" >> "$GITHUB_ENV"
+      - name: init with --runner xcodebuild (refused on Linux)
+        run: |
+          set +e
+          "$XCMUTATE" init --runner xcodebuild --yes --dry-run; echo "exit $?"
+      - name: xcmutate init (writes the file)
+        run: |
+          "$XCMUTATE" init --yes --sample 5 --path Sources/HummingbirdRouter
+          cat xcmutate.yml
+      - name: run with the profile that init wrote
+        run: |
+          "$XCMUTATE" run --profile nightly --max-mutants 3 --time-limit 20m --reporter text
