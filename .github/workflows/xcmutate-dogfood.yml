@@ -1,0 +1,48 @@
+name: xcmutate dogfood
+on:
+  push:
+    branches: [xcmutate-dogfood]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    container: swift:6.3
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Install the release binary
+        shell: bash
+        run: |
+          apt-get update -qq && apt-get install -y -qq curl >/dev/null
+          curl -fsSL -o /tmp/x.tar.gz https://github.com/RyoHirota68/xcmutate/releases/download/v0.21.0/xcmutate-0.21.0-linux-x86_64-swift6.3.tar.gz
+          mkdir -p /opt/xcmutate && tar xzf /tmp/x.tar.gz -C /opt/xcmutate
+          B=$(dirname "$(find /opt/xcmutate -name xcmutate -type f | head -1)")
+          echo "$B" >> "$GITHUB_PATH"
+          "$B/xcmutate" --version; swift --version
+      - name: xcmutate init
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          mkdir -p "$RUNNER_TEMP/extra"
+          SECONDS=0
+          xcmutate init --package . --yes 2>&1 | tee "$RUNNER_TEMP/extra/init.log"
+          echo "init took ${SECONDS}s exit ${PIPESTATUS[0]}" | tee -a "$RUNNER_TEMP/extra/init.log"
+          cp xcmutate.yml "$RUNNER_TEMP/extra/" 2>/dev/null && cat xcmutate.yml || true
+      - name: xcmutate run (the action)
+        id: run
+        uses: RyoHirota68/xcmutate@v0.21.0
+        with:
+          package: .
+          since: none
+          max-mutants: 200
+          time-limit: 75m
+          artifact-name: xcmutate-reports
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: init
+          path: ${{ runner.temp }}/extra
