@@ -13,10 +13,10 @@ jobs:
         include:
           - name: all-tests
             max: "40"
-            skip: ""
+            args: ""
           - name: without-FileMiddlewareTests
             max: "120"
-            skip: FileMiddlewareTests
+            args: "--skip-testing\nFileMiddlewareTests"
     name: run (${{ matrix.name }})
     runs-on: ubuntu-latest
     container: swift:6.3
@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: apt-get update -qq && apt-get install -y -qq curl >/dev/null
       - name: Tests without mutants, three times
         shell: bash
         run: |
@@ -37,8 +39,7 @@ jobs:
           since: none
           max-mutants: ${{ matrix.max }}
           time-limit: 90m
-          args: ${{ matrix.skip != '' && format('--skip-testing
-            {0}', matrix.skip) || '' }}
+          args: ${{ matrix.args }}
           artifact-name: xcmutate-reports-${{ matrix.name }}
       - name: What the tests left in the work copy, and the logs
         if: always()
